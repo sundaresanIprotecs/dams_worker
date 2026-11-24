@@ -4,25 +4,14 @@ using Microsoft.Extensions.Options;
 using Serilog;
 
 // ============================================================================
-// The delivery worker.
+// Delivery worker. Separate process so API deploys don't kill running deliveries
+// and the API can scale independently.
 //
-// Its own process, and this is the one that matters most: it was a hosted
-// service inside the API, which meant deploying an endpoint change killed
-// whatever four-gigabyte delivery happened to be running. It also meant the
-// API could not be scaled out without multiplying delivery workers with it.
+// Windows only (IntuneWinAppUtil.exe, signtool). Shares a work folder with the crawler,
+// which drops downloaded installers there. Scale by running more instances, each with
+// its own disk; the queue coordinates them.
 //
-// Nothing about the work changed in moving it. It consumes a queue and writes
-// to a table, neither of which care where it runs.
-//
-// It has to be Windows: IntuneWinAppUtil.exe, signtool and the staged folder
-// all are. It also has to share a work folder with the crawler, which writes
-// downloaded installers into it.
-//
-// Scale by running more of these, each with its own disk. Nothing coordinates
-// them — the queue already does.
-//
-// The only HTTP it serves is /health, on an internal interface. Not behind
-// nginx: there is nothing here a caller should reach from outside.
+// Only serves /health on an internal interface, not exposed through nginx.
 // ============================================================================
 
 var builder = WebApplication.CreateBuilder(args);
@@ -49,49 +38,34 @@ var logger = new LoggerConfiguration()
 Log.Logger = logger;
 builder.Logging.AddSerilog(logger);
 
-// What this host is for, in three lines: it reads the tables, it publishes to
-// Intune, and it fetches, packages and signs. It does not queue deliveries —
-// that is the API and the scheduler.
+// Reads tables, publishes to Intune, fetches/packages/signs. Queuing deliveries
+// is done by the API and scheduler, not here.
 builder.Services.AddAppDeliveryStores(builder.Configuration);
 builder.Services.AddAppDeliveryIntune(builder.Configuration);
 builder.Services.AddAppDeliveryBuilding(builder.Configuration);
 
-// The queue itself, but not Deliveries: this host reads the queue and does
-// not write to it. Asking for a delivery carries a duplicate check that
-// belongs where somebody asks — the API and the scheduler — and a worker
-// able to queue work for itself is a worker that can loop.
+// Queue only, not Deliveries. The worker must not enqueue its own work (could loop),
+// and the duplicate check lives in the API and scheduler.
 builder.Services.AddSingleton<JobQueue>();
 
-// Submitting a build for review.
-//
-// The worker needs this because it holds the gate: a delivery that reaches
-// the scan step parks there and asks for a scan, and the reviewer's decision
-// comes back on the queue. Registered only in the API before this, so the
-// worker started and then could not construct DeliveryWorker at all.
+// Review submission. Needed here because deliveries park at the scan step and request
+// a scan; DeliveryWorker can't be constructed without it.
 builder.Services.AddScanning(builder.Configuration);
 
 builder.Services.AddHostedService<DeliveryWorker>();
 
-// What a scan found, written down.
-//
-// Here rather than in the test runner because that machine runs untrusted
-// vendor installers as SYSTEM and holds no database credentials. The report
-// comes back over the broker and this writes it.
+// Writes scan results. Lives here, not in the test runner, because that machine runs
+// untrusted installers as SYSTEM and has no DB credentials.
 builder.Services.AddHostedService<ScanResultWorker>();
 
-// A delivery that succeeds clears up after itself. One that fails keeps
-// everything, because that is the only evidence — and then keeps it forever.
-// This removes those once they are old enough that nobody will open them.
+// Failed deliveries keep their files for debugging. This cleans up old ones.
 builder.Services.AddHostedService<Housekeeping>();
 
 var app = builder.Build();
 
 // ---------------------------------------------------------------------------
-// Is this worker able to work?
-//
-// Running and unable to work looks identical to healthy from outside, and it
-// is the state worth catching before a delivery does. A worker with no
-// packaging tool fails every job at the packaging step, forty minutes in.
+// Health check: verifies the worker can actually work (e.g. packaging tool present),
+// otherwise every job fails at the packaging step.
 // ---------------------------------------------------------------------------
 app.MapGet("/health", (IConfiguration configuration, IScriptSigner signer) =>
 {
@@ -105,8 +79,7 @@ app.MapGet("/health", (IConfiguration configuration, IScriptSigner signer) =>
 
         Health.FolderWritable("work folder", configuration["Packaging:WorkFolder"]),
 
-        // Not a failure: most tenants run unsigned, because the wrapper is
-        // already inside a package only Intune can open.
+        // Not a failure, most tenants run unsigned.
         new Check(
             "signing",
             true,
