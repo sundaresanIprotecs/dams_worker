@@ -60,6 +60,8 @@ builder.Services.AddHostedService<ScanResultWorker>();
 
 // Failed deliveries keep their files for debugging. This cleans up old ones.
 builder.Services.AddHostedService<Housekeeping>();
+// Real versions of the installers in App Registry apps' SharePoint folders and shares.
+builder.Services.AddHostedService<RegistryFileVersions>();
 
 var app = builder.Build();
 
