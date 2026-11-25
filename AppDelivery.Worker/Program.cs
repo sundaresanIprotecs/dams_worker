@@ -63,6 +63,10 @@ builder.Services.AddHostedService<Housekeeping>();
 // Real versions of the installers in App Registry apps' SharePoint folders and shares.
 builder.Services.AddHostedService<RegistryFileVersions>();
 
+// Package check: PSScriptAnalyzer, signatures, MSI validation and Intune limits on built packages.
+builder.Services.AddSingleton<PackageCheckRunner>();
+builder.Services.AddHostedService<PackageCheckWorker>();
+
 var app = builder.Build();
 
 // ---------------------------------------------------------------------------
