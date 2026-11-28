@@ -58,6 +58,10 @@ builder.Services.AddHostedService<DeliveryWorker>();
 // untrusted installers as SYSTEM and has no DB credentials.
 builder.Services.AddHostedService<ScanResultWorker>();
 
+// After publish, keeps the package and its contents in the default package store (S3, MinIO, Azure),
+// if one is connected. Nothing changes when none is.
+builder.Services.AddSingleton<PackageKeeper>();
+
 // Failed deliveries keep their files for debugging. This cleans up old ones.
 builder.Services.AddHostedService<Housekeeping>();
 // Real versions of the installers in App Registry apps' SharePoint folders and shares.
