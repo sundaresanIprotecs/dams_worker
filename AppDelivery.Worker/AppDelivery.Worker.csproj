@@ -5,6 +5,11 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UserSecretsId>dotnet-AppDelivery.Worker-edb71b6f-ca87-4872-b154-4d2bba7112d2</UserSecretsId>
+    <!-- Memory: server GC with DATAS (.NET 8), which sizes the heap to the load and gives memory back when idle. -->
+    <ServerGarbageCollection>true</ServerGarbageCollection>
+    <ConcurrentGarbageCollection>true</ConcurrentGarbageCollection>
+    <GarbageCollectionAdaptationMode>1</GarbageCollectionAdaptationMode>
+  
   </PropertyGroup>
 
   <ItemGroup>
