@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
 
   <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UserSecretsId>dotnet-AppDelivery.Worker-edb71b6f-ca87-4872-b154-4d2bba7112d2</UserSecretsId>
@@ -15,10 +15,8 @@
   <ItemGroup>
     <ProjectReference Include="..\..\Shared\AppDelivery.Infrastructure\AppDelivery.Infrastructure.csproj" />
 
-    <PackageReference Include="Microsoft.Extensions.Hosting" Version="8.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.16" />
     <PackageReference Include="Serilog.Extensions.Hosting" Version="10.0.0" />
-    <!-- Serilog 10 brings System.Text.Json 10.0.0 (GHSA-jhxf-6qff-p2jg); the patched one instead. -->
-    <PackageReference Include="System.Text.Json" Version="10.0.16" />
     <PackageReference Include="Serilog.Settings.Configuration" Version="10.0.1" />
     <PackageReference Include="Serilog.Sinks.Console" Version="6.1.1" />
     <PackageReference Include="Serilog.Sinks.File" Version="7.0.0" />
